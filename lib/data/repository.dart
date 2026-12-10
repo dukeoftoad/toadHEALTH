@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../core/step_counter_tracker.dart';
 import 'models.dart';
 import 'vault_service.dart';
 
@@ -18,6 +19,8 @@ class HealthRepository {
         'days': <String, dynamic>{},
         'samples': <dynamic>[],
         'entries': <dynamic>[],
+        // Device-specific hardware state remains encrypted but is not backed up.
+        'stepSensorCheckpoint': null,
         'settings': VaultSettings().toMap(),
       };
 
@@ -46,6 +49,20 @@ class HealthRepository {
       VaultSettings.fromMap((_doc['settings'] as Map).cast<String, dynamic>());
 
   set settings(VaultSettings s) => _doc['settings'] = s.toMap();
+
+  StepCounterCheckpoint? get stepSensorCheckpoint {
+    final raw = _doc['stepSensorCheckpoint'];
+    if (raw is! Map) return null;
+    try {
+      return StepCounterCheckpoint.fromMap(Map<String, dynamic>.from(raw));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  set stepSensorCheckpoint(StepCounterCheckpoint checkpoint) {
+    _doc['stepSensorCheckpoint'] = checkpoint.toMap();
+  }
 
   static String dayKey(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-'
@@ -79,9 +96,14 @@ class HealthRepository {
   int daySleep(String key) => (_day(key)['sleepMin'] as num?)?.toInt() ?? 0;
 
   void addSteps(int delta) {
-    final d = today();
+    addStepsAt(delta, at: DateTime.now());
+  }
+
+  void addStepsAt(int delta, {required DateTime at}) {
+    if (delta <= 0) return;
+    final d = _day(dayKey(at), create: true);
     d['steps'] = ((d['steps'] as num?)?.toInt() ?? 0) + delta;
-    d['updatedAt'] = DateTime.now().millisecondsSinceEpoch;
+    d['updatedAt'] = at.millisecondsSinceEpoch;
   }
 
   void setWater(int value) {
@@ -168,13 +190,19 @@ class HealthRepository {
     return out;
   }
 
-  String exportJson() => jsonEncode(_doc);
+  String exportJson() {
+    // Sensor baselines belong to this phone's boot session, not a backup.
+    final backup = Map<String, dynamic>.from(_doc)
+      ..remove('stepSensorCheckpoint');
+    return jsonEncode(backup);
+  }
 
   void importJson(String json) {
     final doc = jsonDecode(json) as Map<String, dynamic>;
     if ((doc['schema'] as num? ?? 0) != 1) {
       throw const FormatException('unsupported backup schema');
     }
+    doc.remove('stepSensorCheckpoint');
     _doc = doc;
   }
 

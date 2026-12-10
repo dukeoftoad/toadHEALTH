@@ -146,6 +146,10 @@ class _ActivityScreenState extends State<ActivityScreen>
                       ),
                     ),
                     const SizedBox(height: 16),
+                    _buildStepGoal(),
+                    const SizedBox(height: 12),
+                    _buildSensorStatus(AppServices.controller),
+                    const SizedBox(height: 14),
                     _buildStats(),
                     const SizedBox(height: 20),
                     SectionHeader(
@@ -194,6 +198,151 @@ class _ActivityScreenState extends State<ActivityScreen>
               },
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStepGoal() {
+    final steps = HealthData.steps.value;
+    final goal = HealthData.stepsGoal.clamp(1000, 30000);
+    final progress = (steps / goal).clamp(0.0, 1.0).toDouble();
+    final remaining = (goal - steps).clamp(0, goal);
+    final complete = steps >= goal;
+
+    return SketchCard(
+      seed: 2.8,
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 142,
+            height: 142,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox.expand(
+                  child: CircularProgressIndicator(
+                    value: progress,
+                    strokeWidth: 11,
+                    backgroundColor: ToadColors.toadLight.withOpacity(0.55),
+                    valueColor: AlwaysStoppedAnimation<Color>(ToadColors.toad),
+                  ),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('TODAY', style: ToadText.label.copyWith(letterSpacing: 1.2)),
+                    Text(fmtNumber(steps), style: ToadText.number.copyWith(fontSize: 31)),
+                    Text('steps', style: ToadText.label),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 18),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Daily hop goal', style: ToadText.h2),
+                Text(
+                  fmtNumber(goal),
+                  style: ToadText.number.copyWith(fontSize: 29, color: ToadColors.toadDeep),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  complete ? 'Goal reached. Lovely hopping!' : '${fmtNumber(remaining)} steps to go',
+                  style: ToadText.body.copyWith(color: ToadColors.inkSoft),
+                ),
+                const SizedBox(height: 12),
+                SketchButton(
+                  onTap: _editStepGoal,
+                  background: ToadColors.toadLight.withOpacity(0.55),
+                  borderColor: ToadColors.toadDeep,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.tune_rounded, size: 17, color: ToadColors.toadDeep),
+                      const SizedBox(width: 5),
+                      Text('Adjust goal', style: ToadText.body.copyWith(color: ToadColors.toadDeep)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _editStepGoal() async {
+    var selectedGoal = AppServices.controller.settings.stepsGoal.clamp(1000, 30000);
+    final result = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('Daily hop goal', style: ToadText.h2),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${fmtNumber(selectedGoal)} steps', style: ToadText.number.copyWith(fontSize: 30)),
+              Slider(
+                value: selectedGoal.toDouble(),
+                min: 1000,
+                max: 30000,
+                divisions: 58,
+                label: fmtNumber(selectedGoal),
+                onChanged: (value) => setDialogState(
+                  () => selectedGoal = (value / 500).round() * 500,
+                ),
+              ),
+              Text('Your goal is saved only in your encrypted vault.', style: ToadText.label),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, selectedGoal),
+              child: const Text('Save goal'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (!mounted || result == null) return;
+    await AppServices.controller.updateGoals(stepsGoal: result);
+  }
+
+  Widget _buildSensorStatus(AppController controller) {
+    final needsRetry = !controller.sensorTracking &&
+        !controller.sensorStatus.startsWith('Waiting') &&
+        !controller.sensorStatus.startsWith('Checking') &&
+        !controller.sensorStatus.startsWith('Hardware step counting');
+    return SketchCard(
+      seed: 3.4,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Row(
+        children: [
+          Icon(
+            controller.sensorTracking ? Icons.sensors_rounded : Icons.sensors_off_rounded,
+            color: controller.sensorTracking ? ToadColors.toadDeep : ToadColors.inkSoft,
+            size: 20,
+          ),
+          const SizedBox(width: 9),
+          Expanded(child: Text(controller.sensorStatus, style: ToadText.body)),
+          if (needsRetry)
+            TextButton(
+              onPressed: controller.retrySensor,
+              child: const Text('Try again'),
+            ),
         ],
       ),
     );
