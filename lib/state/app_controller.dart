@@ -379,7 +379,19 @@ class AppController extends ChangeNotifier {
     _touch();
 
     sensorTracking = true;
-    sensorStatus = 'Live step tracking is on this device.';
+    sensorStatus = switch (update.baselineReason) {
+      'first reading' =>
+        'Live sensor ready. Today’s count starts from this baseline.',
+      'device reboot' =>
+        'Phone restarted. A fresh step baseline is active.',
+      'sensor counter reset' =>
+        'Step sensor reset. A fresh baseline is active.',
+      'clock or timezone changed' =>
+        'Clock or time zone changed. A fresh baseline is active.',
+      'unknown interval across date boundary' =>
+        'A date boundary was missed. Tracking has safely reset its baseline.',
+      _ => 'Live step tracking is on this device.',
+    };
     refresh();
   }
 

@@ -25,9 +25,10 @@ but verifiable properties of the code in this repository.
 - Reads the hardware step counter sensor (AOSP `Sensor.TYPE_STEP_COUNTER`) -
   a local OS API that involves no company. The cumulative baseline, boot
   uptime, observation date, and time-zone offset are kept in the encrypted
-  local vault. A baseline is reset after reboot, clock/time-zone changes, or
-  ambiguous long gaps across a date boundary; historical hourly attribution
-  is never fabricated.
+  local vault. The first sensor reading establishes the baseline; steps taken
+  before that first reading cannot be reconstructed from the hardware total.
+  A baseline is reset after reboot, clock/time-zone changes, or ambiguous long
+  gaps across a date boundary; historical hourly attribution is never fabricated.
 - Stores every record only on the device, encrypted with AES-256-GCM.
 - Lets you export an encrypted backup that only your passphrase can open.
 - Lets you erase everything and re-key the vault in one tap.
@@ -73,8 +74,8 @@ but verifiable properties of the code in this repository.
 - `INTERNET`: not requested by the phone or Wear app source manifests.
   Google Play services may still use its own network permission and connection
   for the Wear Data Layer cloud relay described above.
-- Step counter sensor: normal-protection-level sensor, no permission prompt,
-  no Play Services involvement.
+- Step counter sensor: after the Android 10+ activity-recognition permission
+  is granted, the AOSP sensor runs locally with no Play Services involvement.
 - Wear companion module: `WAKE_LOCK` (ambient display dimming only).
 
 ## Data location

@@ -55,10 +55,11 @@ class MainActivity : FlutterActivity() {
     private var pendingStepEvents: EventChannel.EventSink? = null
     private var watchLink: WatchLink? = null
 
+    private var wearOsBridge: WearOsBridge? = null
+
     companion object {
         private const val STEP_PERMISSION_REQUEST = 7402
     }
-    private var wearOsBridge: WearOsBridge? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -100,6 +101,7 @@ class MainActivity : FlutterActivity() {
             }
 
             override fun onCancel(args: Any?) {
+                pendingStepEvents = null
                 stopStepCounter()
             }
         })
