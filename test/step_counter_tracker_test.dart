@@ -54,7 +54,7 @@ void main() {
       );
       final result = StepCounterTracker.advance(
         restored,
-        reading(965, 9100000, day.add(const Duration(hours: 2))),
+        reading(965, 16200000, day.add(const Duration(hours: 2))),
       );
       expect(result.delta, 165);
       expect(result.shouldSample, isFalse);
@@ -120,7 +120,7 @@ void main() {
     test('rejects negative sensor values', () {
       expect(
         () => StepCounterTracker.advance(null, reading(-1, 1000, day)),
-        throwsFormatException,
+        throwsA(isA<FormatException>()),
       );
     });
   });

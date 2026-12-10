@@ -152,6 +152,8 @@ class _ActivityScreenState extends State<ActivityScreen>
                     _buildSensorStatus(AppServices.controller),
                     const SizedBox(height: 14),
                     _buildStats(),
+                    const SizedBox(height: 14),
+                    _buildTrendCard(),
                     const SizedBox(height: 20),
                     SectionHeader(
                         title: "Today's rhythm", accent: ToadColors.toad),
@@ -344,6 +346,92 @@ class _ActivityScreenState extends State<ActivityScreen>
               onPressed: controller.retrySensor,
               child: const Text('Try again'),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTrendCard() {
+    final values = HealthData.weekSteps;
+    final today = DateTime.now();
+    final labels = [
+      for (var i = 6; i >= 0; i--)
+        DateTime(today.year, today.month, today.day - i),
+    ];
+
+    return SketchCard(
+      seed: 4.0,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeader(title: 'Pond-side trends', accent: ToadColors.pond),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _trendMetric(fmtNumber(HealthData.avgSteps7), '7-day avg'),
+              const SizedBox(width: 8),
+              _trendMetric(fmtNumber(HealthData.avgSteps30), '30-day avg'),
+              const SizedBox(width: 8),
+              _trendMetric('${HealthData.streakDays}', 'day streak'),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (var i = 0; i < values.length; i++)
+                Column(
+                  children: [
+                    Container(
+                      width: 22,
+                      height: 48,
+                      alignment: Alignment.bottomCenter,
+                      decoration: BoxDecoration(
+                        color: ToadColors.toadLight.withOpacity(0.35),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Container(
+                        width: 22,
+                        height: (48 * values[i].clamp(0.0, 1.0))
+                            .clamp(3.0, 48.0)
+                            .toDouble(),
+                        decoration: BoxDecoration(
+                          color: ToadColors.toad,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      ['M', 'T', 'W', 'T', 'F', 'S', 'S'][labels[i].weekday - 1],
+                      style: ToadText.label,
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Text(
+            '${fmtNumber(HealthData.totalSteps30)} steps across the last 30 days',
+            style: ToadText.label,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _trendMetric(String value, String label) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value, style: ToadText.h2),
+          ),
+          Text(label, style: ToadText.label),
         ],
       ),
     );

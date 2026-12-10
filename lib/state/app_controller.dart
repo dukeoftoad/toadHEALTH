@@ -35,6 +35,8 @@ class AppController extends ChangeNotifier {
   List<double> hourly = List<double>.filled(24, 0);
   int streakDays = 0;
   int avgSteps7 = 0;
+  int totalSteps30 = 0;
+  int avgSteps30 = 0;
   int todaySleepMin = 0;
   List<HopEntry> recentHops = const <HopEntry>[];
 
@@ -44,6 +46,7 @@ class AppController extends ChangeNotifier {
   Timer? _saveTimer;
 
   bool sensorTracking = false;
+  bool _disposed = false;
   String sensorStatus = 'Step counter is starting…';
 
   VaultSettings get settings => repo.settings;
@@ -73,6 +76,9 @@ class AppController extends ChangeNotifier {
         (d.sleepMin / settings.sleepGoalMin).clamp(0.0, 1.0).toDouble(),
     ];
     avgSteps7 = (week.fold<int>(0, (a, d) => a + d.steps) / 7).round();
+    final month = repo.lastDays(30);
+    totalSteps30 = month.fold<int>(0, (a, d) => a + d.steps);
+    avgSteps30 = (totalSteps30 / 30).round();
 
     // Hourly rhythm from today's real step samples, normalised to the
     // busiest hour so the sketch chart shows the shape of the day.
@@ -172,7 +178,12 @@ class AppController extends ChangeNotifier {
     if (_saveTimer?.isActive ?? false) return;
     _saveTimer = Timer(const Duration(seconds: 2), () {
       _saveTimer = null;
-      unawaited(repo.save());
+      unawaited(repo.save().catchError((Object error) {
+        if (!_disposed) {
+          sensorStatus = 'Step history could not be saved securely.';
+          notifyListeners();
+        }
+      }));
     });
   }
 
@@ -347,6 +358,7 @@ class AppController extends ChangeNotifier {
   }
 
   void _processSensorReading(StepCounterReading reading) {
+    if (_disposed) return;
     final update = StepCounterTracker.advance(_sensorCheckpoint, reading);
     _sensorCheckpoint = update.checkpoint;
 
@@ -388,6 +400,7 @@ class AppController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _saveTimer?.cancel();
     final pendingSensorWork = _sensorQueue;
     unawaited(pendingSensorWork.then((_) => repo.save()).catchError((Object _) {}));
