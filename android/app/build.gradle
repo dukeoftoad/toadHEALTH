@@ -11,8 +11,8 @@ if (localPropertiesFile.exists()) {
     }
 }
 
-def flutterVersionCode = localProperties.getProperty("flutter.versionCode") ?: "8"
-def flutterVersionName = localProperties.getProperty("flutter.versionName") ?: "1.6.0"
+def flutterVersionCode = localProperties.getProperty("flutter.versionCode") ?: "9"
+def flutterVersionName = localProperties.getProperty("flutter.versionName") ?: "1.6.2"
 
 def releaseStoreFile = System.getenv("TOADHEALTH_RELEASE_STORE_FILE")
 def releaseStorePassword = System.getenv("TOADHEALTH_RELEASE_STORE_PASSWORD")
