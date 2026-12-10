@@ -71,3 +71,36 @@ jobs:
         with:
           name: toadhealth-debug-apk-sha256
           path: app-debug.apk.sha256
+
+      # Compile both release variants on PRs without accessing signing secrets.
+      # These APKs validate release compilation only; the tagged release
+      # workflow signs the production artifacts with the persistent keystore.
+      - name: Build phone release APK (unsigned CI validation)
+        run: flutter build apk --release
+
+      - name: Build Wear OS release APK (unsigned CI validation)
+        run: (cd android && ./gradlew :wear:assembleRelease --no-daemon)
+
+      - name: Verify and checksum unsigned release APKs
+        run: |
+          test -s build/app/outputs/flutter-apk/app-release.apk
+          test -s build/wear/outputs/apk/release/wear-release.apk
+          sha256sum build/app/outputs/flutter-apk/app-release.apk build/wear/outputs/apk/release/wear-release.apk | tee release-apks.sha256
+
+      - name: Upload unsigned phone release APK validation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: toadhealth-phone-release-unsigned-ci-validation
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Upload unsigned Wear OS release APK validation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: toadhealth-wear-release-unsigned-ci-validation
+          path: build/wear/outputs/apk/release/wear-release.apk
+
+      - name: Upload unsigned release APK checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: toadhealth-release-unsigned-sha256
+          path: release-apks.sha256
