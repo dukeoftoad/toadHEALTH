@@ -33,13 +33,31 @@ backend - see [ARCHITECTURE.md](ARCHITECTURE.md):
   account, no email, no server.
 - **Portable encrypted backups** - `TOAD1:` backup codes are pure ciphertext
   under your own passphrase. Store them anywhere.
-- **No first-party backend** - toadHEALTH does not run a health-data
-  server, and its phone/watch source manifests do not request
-  **`INTERNET` permission**. The opt-in Wear OS Data Layer is provided by
-  Google Play services: it uses encrypted Bluetooth when available and may
-  relay end-to-end-encrypted payloads through Google-owned cloud servers when
+- **No first-party health backend** - toadHEALTH does not run a
+  health-data server. The phone declares Android's `INTERNET` permission
+  only for the GitHub release check and user-requested APK download; health
+  records are never uploaded. The Wear companion manifest does not request
+  `INTERNET`. The opt-in Wear OS Data Layer is provided by Google Play
+  services: it uses encrypted Bluetooth when available and may relay
+  end-to-end-encrypted payloads through Google-owned cloud servers when
   Bluetooth is unavailable. `allowBackup="false"` keeps the local vault out
   of Android backup. See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
+
+## Motion and step tracking (v1.6)
+
+The Motion screen now includes a live daily step-goal ring, remaining-step
+count, editable goal, sensor permission/status feedback, a seven-day activity
+view, 7-/30-day averages and a recent streak. Counts come directly from the
+phone's AOSP hardware step counter; no Google Fit or Health Connect account
+is involved. On Android 10+, the app asks for **Physical activity** permission
+when step tracking starts.
+
+The hardware counter is cumulative since device boot. toadHEALTH stores its
+baseline and monotonic boot uptime in the encrypted vault so app restarts do
+not reset a day's count or double-count steps. After a reboot, clock/time-zone
+change, or an ambiguous date-boundary gap, it establishes a fresh baseline
+rather than inventing historical daily/hourly steps. The first sensor reading
+is a baseline, so activity before the first reading cannot be recovered.
 
 ## The toad is the body of the app
 

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../core/step_sensor.dart';
+import '../core/step_counter_tracker.dart';
 import '../data/models.dart';
 import '../data/repository.dart';
 import '../data/vault_service.dart';
@@ -34,12 +35,19 @@ class AppController extends ChangeNotifier {
   List<double> hourly = List<double>.filled(24, 0);
   int streakDays = 0;
   int avgSteps7 = 0;
+  int totalSteps30 = 0;
+  int avgSteps30 = 0;
   int todaySleepMin = 0;
   List<HopEntry> recentHops = const <HopEntry>[];
 
-  StreamSubscription<int>? _sensorSub;
-  int _lastSensorTotal = -1;
+  StreamSubscription<StepCounterReading>? _sensorSub;
+  StepCounterCheckpoint? _sensorCheckpoint;
+  Future<void> _sensorQueue = Future<void>.value();
   Timer? _saveTimer;
+
+  bool sensorTracking = false;
+  bool _disposed = false;
+  String sensorStatus = 'Step counter is starting…';
 
   VaultSettings get settings => repo.settings;
 
@@ -68,6 +76,9 @@ class AppController extends ChangeNotifier {
         (d.sleepMin / settings.sleepGoalMin).clamp(0.0, 1.0).toDouble(),
     ];
     avgSteps7 = (week.fold<int>(0, (a, d) => a + d.steps) / 7).round();
+    final month = repo.lastDays(30);
+    totalSteps30 = month.fold<int>(0, (a, d) => a + d.steps);
+    avgSteps30 = (totalSteps30 / 30).round();
 
     // Hourly rhythm from today's real step samples, normalised to the
     // busiest hour so the sketch chart shows the shape of the day.
@@ -162,9 +173,17 @@ class AppController extends ChangeNotifier {
   }
 
   void _touch() {
-    _saveTimer?.cancel();
+    // Persist at least every two seconds during a long walk instead of
+    // postponing all writes until the sensor becomes quiet.
+    if (_saveTimer?.isActive ?? false) return;
     _saveTimer = Timer(const Duration(seconds: 2), () {
-      repo.save();
+      _saveTimer = null;
+      unawaited(repo.save().catchError((Object error) {
+        if (!_disposed) {
+          sensorStatus = 'Step history could not be saved securely.';
+          notifyListeners();
+        }
+      }));
     });
   }
 
@@ -267,6 +286,7 @@ class AppController extends ChangeNotifier {
     if (json == null) return false;
     try {
       repo.importJson(json);
+      _sensorCheckpoint = null;
     } on FormatException {
       return false;
     }
@@ -289,6 +309,7 @@ class AppController extends ChangeNotifier {
     // Erase the remote wrist snapshot along with the phone vault.
     wearos.clearMirror();
     repo.reset();
+    _sensorCheckpoint = null;
     await _vault.wipeEverything();
     await repo.save();
     refresh();
@@ -297,19 +318,91 @@ class AppController extends ChangeNotifier {
   // ---------- hardware sensor ----------
 
   Future<void> startSensor() async {
+    if (_sensorSub != null) return;
     final stream = StepSensor.listen();
-    if (stream == null || _sensorSub != null) return;
-    _sensorSub = stream.listen((total) {
-      if (_lastSensorTotal < 0) {
-        _lastSensorTotal = total;
-        return;
+    if (stream == null) {
+      sensorTracking = false;
+      sensorStatus = 'Hardware step counting is available on Android devices.';
+      notifyListeners();
+      return;
+    }
+
+    _sensorCheckpoint = repo.stepSensorCheckpoint;
+    sensorTracking = false;
+    sensorStatus = 'Waiting for phone step sensor…';
+    notifyListeners();
+
+    _sensorSub = stream.listen(
+      (reading) {
+        _sensorQueue = _sensorQueue
+            .then((_) => _processSensorReading(reading))
+            .catchError((Object error, StackTrace _) {
+          sensorStatus = 'Step history could not be saved securely.';
+          notifyListeners();
+        });
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        sensorTracking = false;
+        final detail = error.toString().toLowerCase();
+        if (detail.contains('permission_denied')) {
+          sensorStatus = 'Allow physical activity access to count steps.';
+        } else if (detail.contains('unavailable')) {
+          sensorStatus = 'No hardware step counter was found on this device.';
+        } else {
+          sensorStatus = 'Phone step sensor is unavailable. Try again.';
+        }
+        final subscription = _sensorSub;
+        _sensorSub = null;
+        if (subscription != null) unawaited(subscription.cancel());
+        notifyListeners();
+      },
+    );
+  }
+
+  void _processSensorReading(StepCounterReading reading) {
+    if (_disposed) return;
+    final update = StepCounterTracker.advance(_sensorCheckpoint, reading);
+    _sensorCheckpoint = update.checkpoint;
+
+    if (update.delta > 0) {
+      repo.addStepsAt(update.delta, at: reading.observedAt);
+      // Long gaps can contribute to today's total when the date is unchanged,
+      // but they are not presented as precise hourly activity samples.
+      if (update.shouldSample) {
+        repo.addSample(reading.observedAt.millisecondsSinceEpoch, update.delta);
       }
-      final delta = total - _lastSensorTotal;
-      _lastSensorTotal = total;
-      if (delta > 0) {
-        addSteps(delta);
-      }
-    }, onError: (_) {});
+    }
+
+    repo.stepSensorCheckpoint = update.checkpoint;
+    // Debounced persistence writes the new daily total and this checkpoint
+    // together in the same encrypted document.
+    _touch();
+
+    sensorTracking = true;
+    sensorStatus = switch (update.baselineReason) {
+      'first reading' =>
+        'Live sensor ready. Today’s count starts from this baseline.',
+      'device reboot' =>
+        'Phone restarted. A fresh step baseline is active.',
+      'sensor counter reset' =>
+        'Step sensor reset. A fresh baseline is active.',
+      'clock or timezone changed' =>
+        'Clock or time zone changed. A fresh baseline is active.',
+      'unknown interval across date boundary' =>
+        'A date boundary was missed. Tracking has safely reset its baseline.',
+      _ => 'Live step tracking is on this device.',
+    };
+    refresh();
+  }
+
+  /// Reconnects after a permission denial or a transient sensor error.
+  Future<void> retrySensor() async {
+    final previous = _sensorSub;
+    _sensorSub = null;
+    await previous?.cancel();
+    sensorStatus = 'Checking phone step sensor…';
+    notifyListeners();
+    await startSensor();
   }
 
   /// Keep the watch event pipe warm so a previously linked buddy's events
@@ -321,7 +414,10 @@ class AppController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _saveTimer?.cancel();
+    final pendingSensorWork = _sensorQueue;
+    unawaited(pendingSensorWork.then((_) => repo.save()).catchError((Object _) {}));
     _sensorSub?.cancel();
     watch.dispose();
     wearos.dispose();

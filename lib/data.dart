@@ -53,6 +53,8 @@ class HealthData {
 
   static int get streakDays => controller.streakDays;
   static int get avgSteps7 => controller.avgSteps7;
+  static int get totalSteps30 => controller.totalSteps30;
+  static int get avgSteps30 => controller.avgSteps30;
   static int get todaySleepMin => controller.todaySleepMin;
   static List<HopEntry> get recentHops => controller.recentHops;
 

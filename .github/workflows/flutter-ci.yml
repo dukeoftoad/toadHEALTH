@@ -46,6 +46,11 @@ jobs:
       - name: Build debug APK
         run: flutter build apk --debug
 
+      - name: Generate debug APK checksum
+        run: |
+          test -s build/app/outputs/flutter-apk/app-debug.apk
+          sha256sum build/app/outputs/flutter-apk/app-debug.apk | tee app-debug.apk.sha256
+
       # The root `assembleDebug` above already compiles :wear (it runs in
       # every project that has the task). Note: the root build.gradle remaps
       # subproject buildDirs to build/<name>, hence build/wear below.
@@ -60,3 +65,46 @@ jobs:
         with:
           name: toadhealth-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
+
+      - name: Upload debug APK checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: toadhealth-debug-apk-sha256
+          path: app-debug.apk.sha256
+
+      # Compile both release variants on PRs without accessing signing secrets.
+      # These APKs validate release compilation only; the tagged release
+      # workflow signs the production artifacts with the persistent keystore.
+      - name: Build phone release APK (unsigned CI validation)
+        run: flutter build apk --release
+
+      - name: Build Wear OS release APK (unsigned CI validation)
+        run: (cd android && ./gradlew :wear:assembleRelease --no-daemon)
+
+      - name: Verify and checksum unsigned release APKs
+        run: |
+          phone_apk="$(find build/app/outputs/flutter-apk -maxdepth 1 -type f -name 'app-release*.apk' -print -quit)"
+          wear_apk="$(find build/wear/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$phone_apk"
+          test -n "$wear_apk"
+          cp "$phone_apk" app-release-unsigned-ci.apk
+          cp "$wear_apk" wear-release-unsigned-ci.apk
+          sha256sum app-release-unsigned-ci.apk wear-release-unsigned-ci.apk | tee release-apks.sha256
+
+      - name: Upload unsigned phone release APK validation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: toadhealth-phone-release-unsigned-ci-validation
+          path: app-release-unsigned-ci.apk
+
+      - name: Upload unsigned Wear OS release APK validation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: toadhealth-wear-release-unsigned-ci-validation
+          path: wear-release-unsigned-ci.apk
+
+      - name: Upload unsigned release APK checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: toadhealth-release-unsigned-sha256
+          path: release-apks.sha256

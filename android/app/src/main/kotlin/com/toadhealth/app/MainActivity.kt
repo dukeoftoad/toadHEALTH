@@ -1,11 +1,14 @@
 package com.toadhealth.app
 
+import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.Build
+import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import io.flutter.embedding.android.FlutterActivity
@@ -13,6 +16,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.security.KeyStore
+import java.util.TimeZone
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -48,8 +52,14 @@ import javax.crypto.spec.GCMParameterSpec
 class MainActivity : FlutterActivity() {
 
     private var stepListener: SensorEventListener? = null
+    private var pendingStepEvents: EventChannel.EventSink? = null
     private var watchLink: WatchLink? = null
+
     private var wearOsBridge: WearOsBridge? = null
+
+    companion object {
+        private const val STEP_PERMISSION_REQUEST = 7402
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -91,6 +101,7 @@ class MainActivity : FlutterActivity() {
             }
 
             override fun onCancel(args: Any?) {
+                pendingStepEvents = null
                 stopStepCounter()
             }
         })
@@ -192,6 +203,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        pendingStepEvents = null
         stopStepCounter()
         wearOsBridge?.setSink(null)
         wearOsBridge?.stop()
@@ -205,6 +217,23 @@ class MainActivity : FlutterActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == STEP_PERMISSION_REQUEST) {
+            val sink = pendingStepEvents
+            pendingStepEvents = null
+            if (sink != null) {
+                val granted = grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+                if (granted) {
+                    startStepCounter(sink)
+                } else {
+                    sink.error(
+                        "PERMISSION_DENIED",
+                        "Physical activity permission is required to count steps",
+                        null
+                    )
+                }
+            }
+        }
         if (requestCode == WatchLink.PERMISSION_REQUEST) {
             watchLink?.onPermissionResult(
                 grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
@@ -268,6 +297,17 @@ class MainActivity : FlutterActivity() {
     // ---------- Hardware step counter (AOSP sensors, no Play Services) ----------
 
     private fun startStepCounter(events: EventChannel.EventSink) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingStepEvents = events
+            requestPermissions(
+                arrayOf(Manifest.permission.ACTIVITY_RECOGNITION),
+                STEP_PERMISSION_REQUEST
+            )
+            return
+        }
+
         val manager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = manager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
         if (sensor == null) {
@@ -276,16 +316,32 @@ class MainActivity : FlutterActivity() {
         }
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                // Emit the raw total; Dart derives per-event deltas and
-                // buckets them by hour, so reboot baselines are safe.
-                val total = event.values[0].toInt()
-                events.success(total)
+                // The cumulative total resets at reboot. Monotonic uptime lets
+                // Dart recognize that boundary and restore a safe baseline.
+                val observedAt = System.currentTimeMillis()
+                events.success(
+                    mapOf(
+                        "total" to event.values[0].toLong(),
+                        "elapsedRealtimeMs" to SystemClock.elapsedRealtime(),
+                        "observedAtMs" to observedAt,
+                        "utcOffsetMinutes" to
+                            (TimeZone.getDefault().getOffset(observedAt) / 60000)
+                    )
+                )
             }
 
             override fun onAccuracyChanged(s: Sensor?, accuracy: Int) {}
         }
+        val registered = manager.registerListener(
+            listener,
+            sensor,
+            SensorManager.SENSOR_DELAY_NORMAL
+        )
+        if (!registered) {
+            events.error("UNAVAILABLE", "Unable to register the step counter sensor", null)
+            return
+        }
         stepListener = listener
-        manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
     }
 
     private fun stopStepCounter() {
