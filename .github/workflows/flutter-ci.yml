@@ -83,21 +83,25 @@ jobs:
 
       - name: Verify and checksum unsigned release APKs
         run: |
-          test -s build/app/outputs/flutter-apk/app-release.apk
-          test -s build/wear/outputs/apk/release/wear-release.apk
-          sha256sum build/app/outputs/flutter-apk/app-release.apk build/wear/outputs/apk/release/wear-release.apk | tee release-apks.sha256
+          phone_apk="$(find build/app/outputs/flutter-apk -maxdepth 1 -type f -name 'app-release*.apk' -print -quit)"
+          wear_apk="$(find build/wear/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$phone_apk"
+          test -n "$wear_apk"
+          cp "$phone_apk" app-release-unsigned-ci.apk
+          cp "$wear_apk" wear-release-unsigned-ci.apk
+          sha256sum app-release-unsigned-ci.apk wear-release-unsigned-ci.apk | tee release-apks.sha256
 
       - name: Upload unsigned phone release APK validation artifact
         uses: actions/upload-artifact@v4
         with:
           name: toadhealth-phone-release-unsigned-ci-validation
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: app-release-unsigned-ci.apk
 
       - name: Upload unsigned Wear OS release APK validation artifact
         uses: actions/upload-artifact@v4
         with:
           name: toadhealth-wear-release-unsigned-ci-validation
-          path: build/wear/outputs/apk/release/wear-release.apk
+          path: wear-release-unsigned-ci.apk
 
       - name: Upload unsigned release APK checksums
         uses: actions/upload-artifact@v4
