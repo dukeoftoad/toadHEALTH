@@ -4,6 +4,7 @@ import 'charts.dart';
 import 'data.dart';
 import 'icon_painter.dart';
 import 'screens/log_sheets.dart';
+import 'state/app_controller.dart';
 import 'state/app_services.dart';
 import 'theme.dart';
 import 'toad_painter.dart';

@@ -13,6 +13,7 @@ class HealthRepository {
   final VaultService _vault;
   Map<String, dynamic> _doc = _freshDoc();
   bool _loaded = false;
+  Future<void> _saveQueue = Future<void>.value();
 
   static Map<String, dynamic> _freshDoc() => {
         'schema': 1,
@@ -211,5 +212,13 @@ class HealthRepository {
     _loaded = true;
   }
 
-  Future<void> save() => _vault.writeData(jsonEncode(_doc));
+  Future<void> save() {
+    final snapshot = jsonEncode(_doc);
+    // Serialize encrypted writes so an older slow write cannot finish last
+    // and overwrite a newer checkpoint or daily total.
+    final ready = _saveQueue.catchError((Object _) {});
+    final next = ready.then((_) => _vault.writeData(snapshot));
+    _saveQueue = next;
+    return next;
+  }
 }

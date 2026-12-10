@@ -167,9 +167,12 @@ class AppController extends ChangeNotifier {
   }
 
   void _touch() {
-    _saveTimer?.cancel();
+    // Persist at least every two seconds during a long walk instead of
+    // postponing all writes until the sensor becomes quiet.
+    if (_saveTimer?.isActive ?? false) return;
     _saveTimer = Timer(const Duration(seconds: 2), () {
-      repo.save();
+      _saveTimer = null;
+      unawaited(repo.save());
     });
   }
 
@@ -343,7 +346,7 @@ class AppController extends ChangeNotifier {
     );
   }
 
-  Future<void> _processSensorReading(StepCounterReading reading) async {
+  void _processSensorReading(StepCounterReading reading) {
     final update = StepCounterTracker.advance(_sensorCheckpoint, reading);
     _sensorCheckpoint = update.checkpoint;
 
@@ -357,7 +360,9 @@ class AppController extends ChangeNotifier {
     }
 
     repo.stepSensorCheckpoint = update.checkpoint;
-    await repo.save();
+    // Debounced persistence writes the new daily total and this checkpoint
+    // together in the same encrypted document.
+    _touch();
 
     sensorTracking = true;
     sensorStatus = 'Live step tracking is on this device.';
@@ -384,6 +389,8 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     _saveTimer?.cancel();
+    final pendingSensorWork = _sensorQueue;
+    unawaited(pendingSensorWork.then((_) => repo.save()).catchError((Object _) {}));
     _sensorSub?.cancel();
     watch.dispose();
     wearos.dispose();
