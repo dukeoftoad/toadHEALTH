@@ -61,8 +61,8 @@ class HealthRepository {
     }
   }
 
-  set stepSensorCheckpoint(StepCounterCheckpoint checkpoint) {
-    _doc['stepSensorCheckpoint'] = checkpoint.toMap();
+  set stepSensorCheckpoint(StepCounterCheckpoint? checkpoint) {
+    _doc['stepSensorCheckpoint'] = checkpoint?.toMap();
   }
 
   static String dayKey(DateTime d) =>
