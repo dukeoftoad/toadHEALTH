@@ -23,7 +23,11 @@ but verifiable properties of the code in this repository.
   periodically. Downloads the update APK only after you tap
   "Download & install". Nothing about the device is sent, stored or logged.
 - Reads the hardware step counter sensor (AOSP `Sensor.TYPE_STEP_COUNTER`) -
-  a local OS API that involves no company.
+  a local OS API that involves no company. The cumulative baseline, boot
+  uptime, observation date, and time-zone offset are kept in the encrypted
+  local vault. A baseline is reset after reboot, clock/time-zone changes, or
+  ambiguous long gaps across a date boundary; historical hourly attribution
+  is never fabricated.
 - Stores every record only on the device, encrypted with AES-256-GCM.
 - Lets you export an encrypted backup that only your passphrase can open.
 - Lets you erase everything and re-key the vault in one tap.
@@ -61,7 +65,11 @@ but verifiable properties of the code in this repository.
 
 ## Permissions (Android)
 
-- Runtime permissions: **none**.
+- Runtime permission: `ACTIVITY_RECOGNITION` is requested only when live
+  hardware step tracking starts on Android 10+ (API 29+). It is used solely
+  to access `Sensor.TYPE_STEP_COUNTER`; no location permission is requested
+  for step counting. BLE permissions remain conditional on the optional watch
+  feature.
 - `INTERNET`: not requested by the phone or Wear app source manifests.
   Google Play services may still use its own network permission and connection
   for the Wear Data Layer cloud relay described above.

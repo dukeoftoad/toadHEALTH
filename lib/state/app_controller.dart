@@ -286,6 +286,7 @@ class AppController extends ChangeNotifier {
     if (json == null) return false;
     try {
       repo.importJson(json);
+      _sensorCheckpoint = null;
     } on FormatException {
       return false;
     }
@@ -308,6 +309,7 @@ class AppController extends ChangeNotifier {
     // Erase the remote wrist snapshot along with the phone vault.
     wearos.clearMirror();
     repo.reset();
+    _sensorCheckpoint = null;
     await _vault.wipeEverything();
     await repo.save();
     refresh();
@@ -334,7 +336,7 @@ class AppController extends ChangeNotifier {
       (reading) {
         _sensorQueue = _sensorQueue
             .then((_) => _processSensorReading(reading))
-            .catchError((Object error, StackTrace stackTrace) {
+            .catchError((Object error, StackTrace _) {
           sensorStatus = 'Step history could not be saved securely.';
           notifyListeners();
         });

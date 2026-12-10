@@ -16,6 +16,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.security.KeyStore
+import java.util.TimeZone
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -315,11 +316,14 @@ class MainActivity : FlutterActivity() {
             override fun onSensorChanged(event: SensorEvent) {
                 // The cumulative total resets at reboot. Monotonic uptime lets
                 // Dart recognize that boundary and restore a safe baseline.
+                val observedAt = System.currentTimeMillis()
                 events.success(
                     mapOf(
                         "total" to event.values[0].toLong(),
                         "elapsedRealtimeMs" to SystemClock.elapsedRealtime(),
-                        "observedAtMs" to System.currentTimeMillis()
+                        "observedAtMs" to observedAt,
+                        "utcOffsetMinutes" to
+                            (TimeZone.getDefault().getOffset(observedAt) / 60000)
                     )
                 )
             }

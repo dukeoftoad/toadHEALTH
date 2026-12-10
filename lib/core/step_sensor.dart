@@ -26,6 +26,7 @@ class StepSensor {
             total: total.toInt(),
             elapsedRealtimeMs: elapsed.toInt(),
             observedAt: DateTime.fromMillisecondsSinceEpoch(observedAt.toInt()),
+            utcOffsetMinutes: (event['utcOffsetMinutes'] as num?)?.toInt() ?? 0,
           );
         }
         // Compatibility with an older bridge: force one safe fresh baseline.
@@ -34,6 +35,7 @@ class StepSensor {
             total: event.toInt(),
             elapsedRealtimeMs: 0,
             observedAt: DateTime.now(),
+            utcOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
           );
         }
         throw const FormatException('Unexpected step sensor event');
