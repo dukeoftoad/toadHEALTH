@@ -71,9 +71,11 @@ but verifiable properties of the code in this repository.
   to access `Sensor.TYPE_STEP_COUNTER`; no location permission is requested
   for step counting. BLE permissions remain conditional on the optional watch
   feature.
-- `INTERNET`: not requested by the phone or Wear app source manifests.
-  Google Play services may still use its own network permission and connection
-  for the Wear Data Layer cloud relay described above.
+- `INTERNET`: declared by the phone for the GitHub update check and
+  APK download only; no health records are sent. The Wear companion source
+  manifest does not declare it. Google Play services may still use its own
+  network permission and connection for the optional Wear Data Layer cloud
+  relay described above.
 - Step counter sensor: after the Android 10+ activity-recognition permission
   is granted, the AOSP sensor runs locally with no Play Services involvement.
 - Wear companion module: `WAKE_LOCK` (ambient display dimming only).
