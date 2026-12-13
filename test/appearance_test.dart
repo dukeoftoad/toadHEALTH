@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:toad_health/appearance.dart';
 import 'package:toad_health/core/vault_store.dart';
 import 'package:toad_health/theme.dart';
+import 'package:toad_health/screens/appearance_screen.dart';
 
 /// An in-memory [VaultStore] for appearance persistence tests.
 class FakeVaultStore implements VaultStore {
@@ -78,6 +79,40 @@ void main() {
       Appearance.instance.setStyle(ToadThemeStyle.toad);
       expect(store.files['appearance.json'], firstWrite);
     });
+  });
+
+  testWidgets('appearance picker redraws when daylight mode changes',
+      (tester) async {
+    await Appearance.instance.load(store: FakeVaultStore());
+    Appearance.instance.setMode(ToadMode.system);
+    Appearance.instance.setStyle(ToadThemeStyle.sketchbook);
+    ToadColors.applyPalette(inkPaper);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: AppearanceScreen()),
+    );
+
+    // The daylight controls are below the initial ListView viewport and are
+    // lazily built. Scroll to them before asserting or tapping their labels.
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('Dark'),
+      240,
+      scrollable: scrollable,
+    );
+    await tester.ensureVisible(find.text('follows your device setting'));
+    expect(find.text('follows your device setting'), findsOneWidget);
+
+    await tester.tap(find.text('Dark'));
+    await tester.pump();
+
+    await tester.ensureVisible(
+      find.text('the night pond: deep moss surfaces, cream ink'),
+    );
+    expect(
+      find.text('the night pond: deep moss surfaces, cream ink'),
+      findsOneWidget,
+    );
   });
 
   group('mode resolution', () {
@@ -174,6 +209,26 @@ void main() {
         final theme = Appearance.instance.themeFor(Brightness.light);
         expect(theme.textTheme.bodyLarge?.fontFamily, 'PatrickHand');
         expect(theme.textTheme.headlineMedium?.fontFamily, 'Caveat');
+      }
+    });
+
+    test('each brightness builds with its own palette', () {
+      for (final style in ToadThemeStyle.values) {
+        Appearance.instance.setStyle(style);
+
+        ToadColors.applyPalette(Appearance.instance.paletteFor(Brightness.light));
+        final dark = Appearance.instance.themeFor(Brightness.dark);
+        expect(
+          dark.scaffoldBackgroundColor,
+          Appearance.instance.paletteFor(Brightness.dark).cream,
+        );
+
+        ToadColors.applyPalette(Appearance.instance.paletteFor(Brightness.dark));
+        final light = Appearance.instance.themeFor(Brightness.light);
+        expect(
+          light.scaffoldBackgroundColor,
+          Appearance.instance.paletteFor(Brightness.light).cream,
+        );
       }
     });
 

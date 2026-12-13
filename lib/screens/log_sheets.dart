@@ -9,79 +9,126 @@ import '../widgets.dart';
 /// hardware step sensor, and for anything the sensor cannot see).
 
 Future<void> showLogStepsSheet(BuildContext context) async {
-  int hops = 500;
-  await showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: ToadColors.cream,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (context) {
-      return StatefulBuilder(
-        builder: (context, setSheet) {
-          return Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Log a walk', style: ToadText.h2),
-                const SizedBox(height: 4),
-                Text('every honest hop counts', style: ToadText.label),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+  String stepEntry = '500';
+  final entryController = TextEditingController(text: stepEntry);
+  try {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: ToadColors.cream,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setSheet) {
+            final hops = int.tryParse(stepEntry);
+            final valid = hops != null && hops > 0 && hops <= 100000;
+            return SingleChildScrollView(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  20 + MediaQuery.of(context).viewInsets.bottom,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final v in const [100, 250, 500, 1000, 2500])
-                      SketchButton(
-                        onTap: () => setSheet(() => hops = v),
-                        background:
-                            hops == v ? ToadColors.toadLight : ToadColors.paper,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 8),
+                    Text('Add steps', style: ToadText.h2),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Enter the steps from your walk. Use a quick amount or type an exact count.',
+                      style: ToadText.label,
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      key: const ValueKey('manual-step-count'),
+                      controller: entryController,
+                      keyboardType: TextInputType.number,
+                      maxLength: 6,
+                      onChanged: (value) => setSheet(() => stepEntry = value),
+                      decoration: InputDecoration(
+                        labelText: 'Steps walked',
+                        hintText: 'e.g. 1840',
+                        helperText: 'Enter 1 to 100,000 steps',
+                        filled: true,
+                        fillColor: ToadColors.paper,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final v in const [100, 250, 500, 1000, 2500])
+                          SketchButton(
+                            onTap: () => setSheet(() {
+                              stepEntry = '$v';
+                              entryController.text = stepEntry;
+                            }),
+                            background: stepEntry == '$v'
+                                ? ToadColors.toadLight
+                                : ToadColors.paper,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            child: Text(
+                              '+$v',
+                              style: TextStyle(
+                                fontFamily: 'PatrickHand',
+                                fontSize: 15,
+                                color: ToadColors.ink,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    SketchButton(
+                      onTap: valid
+                          ? () {
+                              AppServices.controller.addSteps(
+                                hops,
+                                manual: true,
+                              );
+                              Navigator.of(context).pop();
+                            }
+                          : null,
+                      background: valid ? ToadColors.toad : ToadColors.inkSoft,
+                      borderColor: ToadColors.toadDeep,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Center(
                         child: Text(
-                          '+$v',
+                          valid
+                              ? 'Add ${fmtNumber(hops)} steps'
+                              : 'Enter a valid step count',
                           style: TextStyle(
                             fontFamily: 'PatrickHand',
-                            fontSize: 15,
-                            color: ToadColors.ink,
+                            fontSize: 16,
+                            color: ToadColors.paper,
                           ),
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 6),
                   ],
                 ),
-                const SizedBox(height: 14),
-                SketchButton(
-                  onTap: () {
-                    AppServices.controller.addSteps(hops, manual: true);
-                    Navigator.of(context).pop();
-                  },
-                  background: ToadColors.toad,
-                  borderColor: ToadColors.toadDeep,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Center(
-                    child: Text(
-                      'Add ${fmtNumber(hops)} hops',
-                      style: TextStyle(
-                        fontFamily: 'PatrickHand',
-                        fontSize: 16,
-                        color: ToadColors.paper,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-              ],
-            ),
-          );
-        },
-      );
-    },
-  );
+              ),
+            );
+          },
+        );
+      },
+    );
+  } finally {
+    entryController.dispose();
+  }
 }
-
 Future<void> showLogSleepSheet(BuildContext context) async {
   int hours = 7;
   int minutes = 30;

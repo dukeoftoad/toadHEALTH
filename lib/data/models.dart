@@ -11,6 +11,9 @@ class VaultSettings {
   /// Mirror the pond onto paired Wear OS wrists (feature/wear-os).
   bool wearMirror;
 
+  /// Automatically collect hardware step counts unless the user pauses it.
+  bool stepTrackingEnabled;
+
   /// Height in centimetres - the second half of the BMI estimate (v1.7).
   /// Lives in the settings because it is a body fact, not a daily record.
   int heightCm;
@@ -22,6 +25,7 @@ class VaultSettings {
     this.firstRunDone = false,
     this.demoData = false,
     this.wearMirror = false,
+    this.stepTrackingEnabled = true,
     this.heightCm = 170,
   });
 
@@ -32,6 +36,8 @@ class VaultSettings {
         firstRunDone: m['firstRunDone'] as bool? ?? false,
         demoData: m['demoData'] as bool? ?? false,
         wearMirror: m['wearMirror'] as bool? ?? false,
+        // Old vaults predate the pause control and should keep auto-tracking.
+        stepTrackingEnabled: m['stepTrackingEnabled'] as bool? ?? true,
         heightCm: (m['heightCm'] as num?)?.toInt() ?? 170,
       );
 
@@ -42,6 +48,7 @@ class VaultSettings {
         'firstRunDone': firstRunDone,
         'demoData': demoData,
         'wearMirror': wearMirror,
+        'stepTrackingEnabled': stepTrackingEnabled,
         'heightCm': heightCm,
       };
 }
