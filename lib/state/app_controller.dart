@@ -487,7 +487,7 @@ class AppController extends ChangeNotifier {
   Future<void> startSensor() async {
     if (!settings.stepTrackingEnabled) {
       sensorTracking = false;
-      sensorStatus = 'Step tracking is paused. Start it when you’re ready.';
+      sensorStatus = 'Manual mode is on. Add the steps from each walk to update your daily total.';
       notifyListeners();
       return;
     }

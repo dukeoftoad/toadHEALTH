@@ -336,11 +336,11 @@ class _ActivityScreenState extends State<ActivityScreen>
         !controller.sensorStatus.startsWith('Starting') &&
         !controller.sensorStatus.startsWith('Checking') &&
         !controller.sensorStatus.startsWith('Hardware step counting');
-    final status = !supported
-        ? 'Automatic counting needs an Android phone. Manual step entry works on this device.'
-        : automatic
+    final status = automatic
+        ? supported
             ? controller.sensorStatus
-            : 'Manual mode is on. Add the steps from each walk to update your daily total.';
+            : 'Automatic counting needs an Android phone. Manual step entry works on this device.'
+        : 'Manual mode is on. Add the steps from each walk to update your daily total.';
 
     return SketchCard(
       seed: 3.4,
@@ -380,10 +380,12 @@ class _ActivityScreenState extends State<ActivityScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
-                automatic && supported
-                    ? (controller.sensorTracking
-                        ? Icons.sensors_rounded
-                        : Icons.sensors_off_rounded)
+                automatic
+                    ? supported
+                        ? (controller.sensorTracking
+                            ? Icons.sensors_rounded
+                            : Icons.sensors_off_rounded)
+                        : Icons.info_outline_rounded
                     : Icons.edit_note_rounded,
                 color: automatic && supported
                     ? ToadColors.toadDeep
