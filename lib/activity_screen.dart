@@ -325,7 +325,7 @@ class _ActivityScreenState extends State<ActivityScreen>
   }
 
   Widget _buildSensorStatus(AppController controller) {
-    final needsRetry = controller.stepTrackingEnabled &&
+    final needsRetry = controller.settings.stepTrackingEnabled &&
         !controller.sensorTracking &&
         !controller.sensorStatus.startsWith('Waiting') &&
         !controller.sensorStatus.startsWith('Starting') &&
