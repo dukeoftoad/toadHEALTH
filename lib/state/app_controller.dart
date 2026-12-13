@@ -66,10 +66,14 @@ class AppController extends ChangeNotifier {
   Timer? _saveTimer;
 
   bool sensorTracking = false;
+  bool sensorTransitioning = false;
   bool _disposed = false;
   String sensorStatus = 'Step counter is starting…';
 
   VaultSettings get settings => repo.settings;
+
+  bool get stepSensorSupported =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   bool get hasData =>
       stepsN.value > 0 ||
@@ -397,6 +401,12 @@ class AppController extends ChangeNotifier {
     repo.settings = restoredSettings;
     wearos.clearMirror();
     await repo.save();
+    if (settings.stepTrackingEnabled) {
+      await startSensor();
+    } else {
+      await _stopSensorSession();
+      sensorStatus = 'Step tracking is paused. Start it when you’re ready.';
+    }
     refresh();
     return true;
   }
@@ -413,12 +423,74 @@ class AppController extends ChangeNotifier {
     _sensorCheckpoint = null;
     await _vault.wipeEverything();
     await repo.save();
+    await startSensor();
     refresh();
   }
 
   // ---------- hardware sensor ----------
 
+  /// Manually pauses or resumes hardware step collection. A resumed session
+  /// starts from a fresh sensor baseline so steps taken while paused are not
+  /// retroactively added to the daily total.
+  Future<void> setStepTrackingEnabled(bool enabled) async {
+    if (sensorTransitioning || settings.stepTrackingEnabled == enabled) return;
+
+    sensorTransitioning = true;
+    final nextSettings = settings..stepTrackingEnabled = enabled;
+    repo.settings = nextSettings;
+    repo.addEntry(
+      'security',
+      enabled ? 'step tracking started' : 'step tracking stopped',
+    );
+    sensorTracking = false;
+    sensorStatus = enabled
+        ? 'Starting phone step counter…'
+        : 'Stopping phone step counter…';
+    notifyListeners();
+
+    try {
+      if (enabled) {
+        _sensorCheckpoint = null;
+        repo.stepSensorCheckpoint = null;
+        await repo.save();
+        await startSensor();
+      } else {
+        await _stopSensorSession();
+        sensorStatus = 'Step tracking is paused. Start it when you’re ready.';
+      }
+    } catch (_) {
+      sensorStatus = enabled
+          ? 'Tracking could not start because settings could not be saved securely.'
+          : 'Tracking is paused, but the preference could not be saved securely.';
+    } finally {
+      sensorTransitioning = false;
+      notifyListeners();
+    }
+  }
+
+  /// Cancels the native EventChannel listener and persists a clean baseline.
+  Future<void> _stopSensorSession() async {
+    sensorTracking = false;
+    final previous = _sensorSub;
+    _sensorSub = null;
+    await previous?.cancel();
+    await _sensorQueue;
+    _sensorCheckpoint = null;
+    repo.stepSensorCheckpoint = null;
+    _saveTimer?.cancel();
+    _saveTimer = null;
+    await repo.save();
+  }
+
+  // ---------- hardware sensor ----------
+
   Future<void> startSensor() async {
+    if (!settings.stepTrackingEnabled) {
+      sensorTracking = false;
+      sensorStatus = 'Step tracking is paused. Start it when you’re ready.';
+      notifyListeners();
+      return;
+    }
     if (_sensorSub != null) return;
     final stream = StepSensor.listen();
     if (stream == null) {
@@ -498,6 +570,7 @@ class AppController extends ChangeNotifier {
 
   /// Reconnects after a permission denial or a transient sensor error.
   Future<void> retrySensor() async {
+    if (!settings.stepTrackingEnabled || sensorTransitioning) return;
     final previous = _sensorSub;
     _sensorSub = null;
     await previous?.cancel();

@@ -325,8 +325,10 @@ class _ActivityScreenState extends State<ActivityScreen>
   }
 
   Widget _buildSensorStatus(AppController controller) {
-    final needsRetry = !controller.sensorTracking &&
+    final needsRetry = controller.stepTrackingEnabled &&
+        !controller.sensorTracking &&
         !controller.sensorStatus.startsWith('Waiting') &&
+        !controller.sensorStatus.startsWith('Starting') &&
         !controller.sensorStatus.startsWith('Checking') &&
         !controller.sensorStatus.startsWith('Hardware step counting');
     return SketchCard(
@@ -345,6 +347,17 @@ class _ActivityScreenState extends State<ActivityScreen>
             TextButton(
               onPressed: controller.retrySensor,
               child: const Text('Try again'),
+            ),
+          if (controller.stepSensorSupported)
+            TextButton(
+              onPressed: controller.sensorTransitioning
+                  ? null
+                  : () => controller.setStepTrackingEnabled(
+                        !controller.settings.stepTrackingEnabled,
+                      ),
+              child: Text(
+                controller.settings.stepTrackingEnabled ? 'Stop' : 'Start',
+              ),
             ),
         ],
       ),
