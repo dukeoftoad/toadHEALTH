@@ -133,7 +133,9 @@ class _ActivityScreenState extends State<ActivityScreen>
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  'Log a walk',
+                                  AppServices.controller.settings.stepTrackingEnabled
+                                      ? 'Log a walk'
+                                      : 'Add steps',
                                   style: TextStyle(
                                     fontFamily: 'PatrickHand',
                                     fontSize: 15,
@@ -149,7 +151,7 @@ class _ActivityScreenState extends State<ActivityScreen>
                     const SizedBox(height: 16),
                     _buildStepGoal(),
                     const SizedBox(height: 12),
-                    _buildSensorStatus(AppServices.controller),
+                    _buildTrackingMode(AppServices.controller),
                     const SizedBox(height: 14),
                     _buildStats(),
                     const SizedBox(height: 14),
@@ -324,39 +326,82 @@ class _ActivityScreenState extends State<ActivityScreen>
     await AppServices.controller.updateGoals(stepsGoal: result);
   }
 
-  Widget _buildSensorStatus(AppController controller) {
-    final needsRetry = controller.settings.stepTrackingEnabled &&
+  Widget _buildTrackingMode(AppController controller) {
+    final automatic = controller.settings.stepTrackingEnabled;
+    final supported = controller.stepSensorSupported;
+    final needsRetry = automatic &&
+        supported &&
         !controller.sensorTracking &&
         !controller.sensorStatus.startsWith('Waiting') &&
         !controller.sensorStatus.startsWith('Starting') &&
         !controller.sensorStatus.startsWith('Checking') &&
         !controller.sensorStatus.startsWith('Hardware step counting');
+    final status = !supported
+        ? 'Automatic counting needs an Android phone. Manual step entry works on this device.'
+        : automatic
+            ? controller.sensorStatus
+            : 'Manual mode is on. Add the steps from each walk to update your daily total.';
+
     return SketchCard(
       seed: 3.4,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      child: Row(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            controller.sensorTracking ? Icons.sensors_rounded : Icons.sensors_off_rounded,
-            color: controller.sensorTracking ? ToadColors.toadDeep : ToadColors.inkSoft,
-            size: 20,
+          Text('Step counting', style: ToadText.h2),
+          const SizedBox(height: 3),
+          Text(
+            'Choose how your daily steps are collected.',
+            style: ToadText.label,
           ),
-          const SizedBox(width: 9),
-          Expanded(child: Text(controller.sensorStatus, style: ToadText.body)),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _modeButton(
+                ToadIcon.run,
+                'Automatic',
+                automatic,
+                () => controller.setStepTrackingEnabled(true),
+                enabled: supported && !controller.sensorTransitioning,
+              ),
+              const SizedBox(width: 10),
+              _modeButton(
+                ToadIcon.paws,
+                'Manual',
+                !automatic,
+                () => controller.setStepTrackingEnabled(false),
+                enabled: !controller.sensorTransitioning,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                automatic && supported
+                    ? (controller.sensorTracking
+                        ? Icons.sensors_rounded
+                        : Icons.sensors_off_rounded)
+                    : Icons.edit_note_rounded,
+                color: automatic && supported
+                    ? ToadColors.toadDeep
+                    : ToadColors.inkSoft,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(status, style: ToadText.body)),
+            ],
+          ),
           if (needsRetry)
-            TextButton(
-              onPressed: controller.retrySensor,
-              child: const Text('Try again'),
-            ),
-          if (controller.stepSensorSupported)
-            TextButton(
-              onPressed: controller.sensorTransitioning
-                  ? null
-                  : () => controller.setStepTrackingEnabled(
-                        !controller.settings.stepTrackingEnabled,
-                      ),
-              child: Text(
-                controller.settings.stepTrackingEnabled ? 'Stop' : 'Start',
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: controller.sensorTransitioning
+                    ? null
+                    : controller.retrySensor,
+                child: const Text('Try again'),
               ),
             ),
         ],
@@ -526,9 +571,15 @@ class _ActivityScreenState extends State<ActivityScreen>
     );
   }
 
-  Widget _modeButton(ToadIcon icon, String label, bool active, VoidCallback onTap) {
+  Widget _modeButton(
+    ToadIcon icon,
+    String label,
+    bool active,
+    VoidCallback onTap, {
+    bool enabled = true,
+  }) {
     return SketchButton(
-      onTap: onTap,
+      onTap: enabled ? onTap : null,
       seed: label.length * 1.7,
       radius: 22,
       background: active ? ToadColors.toadLight : ToadColors.paper,

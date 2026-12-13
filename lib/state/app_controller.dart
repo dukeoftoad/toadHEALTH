@@ -248,7 +248,7 @@ class AppController extends ChangeNotifier {
   // ---------- mutations (all persisted) ----------
 
   Future<void> addSteps(int delta, {bool manual = false}) async {
-    if (delta <= 0) return;
+    if (delta <= 0 || (manual && delta > 100000)) return;
     repo.addSteps(delta);
     repo.addSample(DateTime.now().millisecondsSinceEpoch, delta);
     if (manual) {
@@ -405,7 +405,7 @@ class AppController extends ChangeNotifier {
       await startSensor();
     } else {
       await _stopSensorSession();
-      sensorStatus = 'Step tracking is paused. Start it when you’re ready.';
+      sensorStatus = 'Manual mode is on. Add the steps from each walk to update your daily total.';
     }
     refresh();
     return true;
@@ -429,9 +429,9 @@ class AppController extends ChangeNotifier {
 
   // ---------- hardware sensor ----------
 
-  /// Manually pauses or resumes hardware step collection. A resumed session
-  /// starts from a fresh sensor baseline so steps taken while paused are not
-  /// retroactively added to the daily total.
+  /// Switches between automatic hardware counting and manual step entry.
+  /// A resumed automatic session starts from a fresh baseline, so steps taken
+  /// while manual mode was active are never retroactively added.
   Future<void> setStepTrackingEnabled(bool enabled) async {
     if (sensorTransitioning || settings.stepTrackingEnabled == enabled) return;
 

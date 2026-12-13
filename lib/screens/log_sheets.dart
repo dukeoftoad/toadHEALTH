@@ -9,7 +9,7 @@ import '../widgets.dart';
 /// hardware step sensor, and for anything the sensor cannot see).
 
 Future<void> showLogStepsSheet(BuildContext context) async {
-  int hops = 500;
+  String stepEntry = '500';
   await showModalBottomSheet<void>(
     context: context,
     backgroundColor: ToadColors.cream,
@@ -20,25 +20,53 @@ Future<void> showLogStepsSheet(BuildContext context) async {
     builder: (context) {
       return StatefulBuilder(
         builder: (context, setSheet) {
+          final hops = int.tryParse(stepEntry);
+          final valid = hops != null && hops > 0 && hops <= 100000;
           return Padding(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              20 + MediaQuery.of(context).viewInsets.bottom,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Log a walk', style: ToadText.h2),
+                Text('Add steps', style: ToadText.h2),
                 const SizedBox(height: 4),
-                Text('every honest hop counts', style: ToadText.label),
+                Text(
+                  'Enter the steps from your walk. You can use a quick amount or type an exact count.',
+                  style: ToadText.label,
+                ),
                 const SizedBox(height: 14),
+                TextField(
+                  key: const ValueKey('manual-step-count'),
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  onChanged: (value) => setSheet(() => stepEntry = value),
+                  decoration: InputDecoration(
+                    labelText: 'Steps walked',
+                    hintText: 'e.g. 1840',
+                    helperText: 'Enter 1 to 100,000 steps',
+                    filled: true,
+                    fillColor: ToadColors.paper,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
                     for (final v in const [100, 250, 500, 1000, 2500])
                       SketchButton(
-                        onTap: () => setSheet(() => hops = v),
-                        background:
-                            hops == v ? ToadColors.toadLight : ToadColors.paper,
+                        onTap: () => setSheet(() => stepEntry = '$v'),
+                        background: stepEntry == '$v'
+                            ? ToadColors.toadLight
+                            : ToadColors.paper,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 8),
                         child: Text(
@@ -54,16 +82,18 @@ Future<void> showLogStepsSheet(BuildContext context) async {
                 ),
                 const SizedBox(height: 14),
                 SketchButton(
-                  onTap: () {
-                    AppServices.controller.addSteps(hops, manual: true);
-                    Navigator.of(context).pop();
-                  },
-                  background: ToadColors.toad,
+                  onTap: valid
+                      ? () {
+                          AppServices.controller.addSteps(hops, manual: true);
+                          Navigator.of(context).pop();
+                        }
+                      : null,
+                  background: valid ? ToadColors.toad : ToadColors.inkSoft,
                   borderColor: ToadColors.toadDeep,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Center(
                     child: Text(
-                      'Add ${fmtNumber(hops)} hops',
+                      valid ? 'Add ${fmtNumber(hops)} steps' : 'Enter a valid step count',
                       style: TextStyle(
                         fontFamily: 'PatrickHand',
                         fontSize: 16,
