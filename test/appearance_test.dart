@@ -91,11 +91,24 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: AppearanceScreen()),
     );
+
+    // The daylight controls are below the initial ListView viewport and are
+    // lazily built. Scroll to them before asserting or tapping their labels.
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('Dark'),
+      240,
+      scrollable: scrollable,
+    );
+    await tester.ensureVisible(find.text('follows your device setting'));
     expect(find.text('follows your device setting'), findsOneWidget);
 
     await tester.tap(find.text('Dark'));
     await tester.pump();
 
+    await tester.ensureVisible(
+      find.text('the night pond: deep moss surfaces, cream ink'),
+    );
     expect(
       find.text('the night pond: deep moss surfaces, cream ink'),
       findsOneWidget,
