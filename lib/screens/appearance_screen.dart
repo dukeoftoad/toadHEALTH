@@ -24,7 +24,9 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
   @override
   Widget build(BuildContext context) {
     final appearance = Appearance.instance;
-    return Scaffold(
+    return ListenableBuilder(
+      listenable: appearance,
+      builder: (context, _) => Scaffold(
       body: Stack(
         children: [
           Positioned.fill(
@@ -214,6 +216,7 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 }

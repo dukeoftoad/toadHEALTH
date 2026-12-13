@@ -34,7 +34,9 @@ class _ToadHealthAppState extends State<ToadHealthApp> {
   }
 
   void _onPlatformBrightnessChanged() {
-    if (Appearance.instance.mode == ToadMode.system) setState(() {});
+    if (Appearance.instance.mode == ToadMode.system) {
+      Appearance.instance.notifyThemeChanged();
+    }
   }
 
   @override

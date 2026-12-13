@@ -302,8 +302,12 @@ TextStyle sketchHeading(TextStyle? style, double bump) {
 
 /// The sketchbook ThemeData for [brightness]: the ink-on-paper world, in
 /// daylight cream or the night pond.
-ThemeData buildSketchbookTheme(Brightness brightness) {
+ThemeData buildSketchbookTheme(
+  Brightness brightness, {
+  InkPalette? palette,
+}) {
   final light = brightness == Brightness.light;
+  final colors = palette ?? (light ? inkPaper : inkNightPond);
   final scheme = (light
           ? ColorScheme.fromSeed(
               seedColor: const Color(0xFF5F9C3F),
@@ -326,8 +330,8 @@ ThemeData buildSketchbookTheme(Brightness brightness) {
         onSecondary: light ? const Color(0xFFF6F1E0) : const Color(0xFF16323A),
         tertiary: light ? const Color(0xFFE2694E) : const Color(0xFFE89A85),
         onTertiary: light ? const Color(0xFFF6F1E0) : const Color(0xFF3A160D),
-        surface: ToadColors.cream,
-        onSurface: ToadColors.ink,
+        surface: colors.cream,
+        onSurface: colors.ink,
         surfaceContainerLowest: light
             ? const Color(0xFFFEFAEC)
             : const Color(0xFF0D0F0B),
@@ -352,7 +356,7 @@ ThemeData buildSketchbookTheme(Brightness brightness) {
     useMaterial3: true,
     brightness: brightness,
     fontFamily: 'PatrickHand',
-    scaffoldBackgroundColor: ToadColors.cream,
+    scaffoldBackgroundColor: colors.cream,
     colorScheme: scheme,
   );
 

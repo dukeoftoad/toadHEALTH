@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
+import 'appearance.dart';
 import 'activity_screen.dart';
 import 'home_screen.dart';
 import 'icon_painter.dart';
@@ -36,12 +37,17 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     duration: const Duration(milliseconds: 2400),
   )..repeat();
 
+  Widget _appearanceAware(WidgetBuilder builder) => ListenableBuilder(
+        listenable: Appearance.instance,
+        builder: (context, _) => builder(context),
+      );
+
   late final List<Widget> _screens = [
-    const HomeScreen(),
-    const ActivityScreen(),
-    const WaterScreen(),
-    const SleepScreen(),
-    const ProfileScreen(),
+    _appearanceAware((_) => HomeScreen()),
+    _appearanceAware((_) => ActivityScreen()),
+    _appearanceAware((_) => WaterScreen()),
+    _appearanceAware((_) => SleepScreen()),
+    _appearanceAware((_) => ProfileScreen()),
   ];
 
   @override
@@ -64,12 +70,15 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(index: _index, children: _screens),
-      bottomNavigationBar: _ToadNavBar(
-        index: _index,
-        prev: _prev,
-        hop: _hop,
-        idle: _idle,
-        onTap: _select,
+      bottomNavigationBar: ListenableBuilder(
+        listenable: Appearance.instance,
+        builder: (context, _) => _ToadNavBar(
+          index: _index,
+          prev: _prev,
+          hop: _hop,
+          idle: _idle,
+          onTap: _select,
+        ),
       ),
     );
   }

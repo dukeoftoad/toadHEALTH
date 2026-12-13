@@ -70,6 +70,10 @@ class Appearance extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Notifies palette consumers when the system brightness changes.
+  /// The app shell calls this only while [mode] follows the system.
+  void notifyThemeChanged() => notifyListeners();
+
   /// Picks the style, persists it, and re-inks the app.
   void setStyle(ToadThemeStyle style) {
     if (style == _style) return;
@@ -129,15 +133,19 @@ class Appearance extends ChangeNotifier {
     Brightness brightness, {
     ColorScheme? dynamicScheme,
   }) {
+    // Light and dark ThemeData are both built on each app rebuild. Never
+    // read ToadColors here: it holds only the currently visible palette.
+    final palette = paletteFor(brightness);
     return switch (_style) {
-      ToadThemeStyle.sketchbook => buildSketchbookTheme(brightness),
+      ToadThemeStyle.sketchbook =>
+        buildSketchbookTheme(brightness, palette: palette),
       ToadThemeStyle.toad => _materialTheme(
           brightness,
           ColorScheme.fromSeed(
             seedColor: const Color(0xFF557B2F),
             brightness: brightness,
           ).copyWith(
-            surface: ToadColors.cream,
+            surface: palette.cream,
             secondary: brightness == Brightness.light
                 ? const Color(0xFF56624A)
                 : const Color(0xFFBDC2AE),
@@ -145,6 +153,7 @@ class Appearance extends ChangeNotifier {
                 ? const Color(0xFF38656A)
                 : const Color(0xFFA2CFD4),
           ),
+          palette: palette,
         ),
       ToadThemeStyle.toadmark => _materialTheme(
           brightness,
@@ -169,8 +178,9 @@ class Appearance extends ChangeNotifier {
             secondary: brightness == Brightness.light
                 ? const Color(0xFF0F766E)
                 : const Color(0xFF34D399),
-            surface: ToadColors.cream,
+            surface: palette.cream,
           ),
+          palette: palette,
         ),
       ToadThemeStyle.material => _materialTheme(
           brightness,
@@ -179,18 +189,23 @@ class Appearance extends ChangeNotifier {
                 seedColor: const Color(0xFF5F9C3F),
                 brightness: brightness,
               ),
+          palette: palette,
         ),
     };
   }
 
   /// The family's Material shell for the crafted styles: the handwriting
   /// stays (this is still a toad app), the palette follows the scheme.
-  ThemeData _materialTheme(Brightness brightness, ColorScheme scheme) {
+  ThemeData _materialTheme(
+    Brightness brightness,
+    ColorScheme scheme, {
+    required InkPalette palette,
+  }) {
     final base = ThemeData(
       useMaterial3: true,
       brightness: brightness,
       fontFamily: 'PatrickHand',
-      scaffoldBackgroundColor: ToadColors.cream,
+      scaffoldBackgroundColor: palette.cream,
       colorScheme: scheme,
     );
 
