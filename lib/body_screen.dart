@@ -88,7 +88,7 @@ class _BodyScreenState extends State<BodyScreen>
           padding: const EdgeInsets.all(8),
           radius: 24,
           seed: 4.2,
-          child: const SizedBox(
+          child: SizedBox(
             width: 16,
             height: 16,
             child: CustomPaint(painter: _CrossPainter()),
