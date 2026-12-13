@@ -10,7 +10,9 @@ import '../widgets.dart';
 
 Future<void> showLogStepsSheet(BuildContext context) async {
   String stepEntry = '500';
-  await showModalBottomSheet<void>(
+  final entryController = TextEditingController(text: stepEntry);
+  try {
+    await showModalBottomSheet<void>(
     context: context,
     backgroundColor: ToadColors.cream,
     isScrollControlled: true,
@@ -42,6 +44,7 @@ Future<void> showLogStepsSheet(BuildContext context) async {
                 const SizedBox(height: 14),
                 TextField(
                   key: const ValueKey('manual-step-count'),
+                  controller: entryController,
                   keyboardType: TextInputType.number,
                   maxLength: 6,
                   onChanged: (value) => setSheet(() => stepEntry = value),
@@ -63,7 +66,10 @@ Future<void> showLogStepsSheet(BuildContext context) async {
                   children: [
                     for (final v in const [100, 250, 500, 1000, 2500])
                       SketchButton(
-                        onTap: () => setSheet(() => stepEntry = '$v'),
+                        onTap: () => setSheet(() {
+                          stepEntry = '$v';
+                          entryController.text = stepEntry;
+                        }),
                         background: stepEntry == '$v'
                             ? ToadColors.toadLight
                             : ToadColors.paper,
@@ -84,7 +90,7 @@ Future<void> showLogStepsSheet(BuildContext context) async {
                 SketchButton(
                   onTap: valid
                       ? () {
-                          AppServices.controller.addSteps(hops, manual: true);
+                          AppServices.controller.addSteps(hops!, manual: true);
                           Navigator.of(context).pop();
                         }
                       : null,
@@ -110,6 +116,9 @@ Future<void> showLogStepsSheet(BuildContext context) async {
       );
     },
   );
+  } finally {
+    entryController.dispose();
+  }
 }
 
 Future<void> showLogSleepSheet(BuildContext context) async {

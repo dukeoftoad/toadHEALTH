@@ -456,7 +456,7 @@ class AppController extends ChangeNotifier {
         await startSensor();
       } else {
         await _stopSensorSession();
-        sensorStatus = 'Step tracking is paused. Start it when you’re ready.';
+        sensorStatus = 'Manual mode is on. Add the steps from each walk to update your daily total.';
       }
     } catch (_) {
       sensorStatus = enabled
