@@ -461,7 +461,7 @@ class AppController extends ChangeNotifier {
     } catch (_) {
       sensorStatus = enabled
           ? 'Tracking could not start because settings could not be saved securely.'
-          : 'Tracking is paused, but the preference could not be saved securely.';
+          : 'Manual mode could not be saved securely. Please try again.';
     } finally {
       sensorTransitioning = false;
       notifyListeners();

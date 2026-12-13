@@ -94,7 +94,7 @@ Future<void> showLogStepsSheet(BuildContext context) async {
                       onTap: valid
                           ? () {
                               AppServices.controller.addSteps(
-                                hops!,
+                                hops,
                                 manual: true,
                               );
                               Navigator.of(context).pop();
