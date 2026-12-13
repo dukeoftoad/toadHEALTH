@@ -11,6 +11,10 @@ class VaultSettings {
   /// Mirror the pond onto paired Wear OS wrists (feature/wear-os).
   bool wearMirror;
 
+  /// Height in centimetres - the second half of the BMI estimate (v1.7).
+  /// Lives in the settings because it is a body fact, not a daily record.
+  int heightCm;
+
   VaultSettings({
     this.stepsGoal = 8000,
     this.waterGoal = 8,
@@ -18,6 +22,7 @@ class VaultSettings {
     this.firstRunDone = false,
     this.demoData = false,
     this.wearMirror = false,
+    this.heightCm = 170,
   });
 
   factory VaultSettings.fromMap(Map<String, dynamic> m) => VaultSettings(
@@ -27,6 +32,7 @@ class VaultSettings {
         firstRunDone: m['firstRunDone'] as bool? ?? false,
         demoData: m['demoData'] as bool? ?? false,
         wearMirror: m['wearMirror'] as bool? ?? false,
+        heightCm: (m['heightCm'] as num?)?.toInt() ?? 170,
       );
 
   Map<String, dynamic> toMap() => {
@@ -36,23 +42,44 @@ class VaultSettings {
         'firstRunDone': firstRunDone,
         'demoData': demoData,
         'wearMirror': wearMirror,
+        'heightCm': heightCm,
       };
 }
 
 /// One immutable snapshot of a tracked day (used for week aggregates).
+///
+/// Steps, water and sleep form the sensor/manual trio. The body vitals
+/// (weight, resting heart rate, blood pressure) stay null until the user
+/// honestly logs them that day - the app has no sensor path for them, so
+/// nothing is ever invented.
 class DayStat {
   final String date;
   final int steps;
   final int water;
   final int sleepMin;
+  final double? weightKg;
+  final int? restHr;
+  final int? bpSys;
+  final int? bpDia;
 
-  const DayStat(this.date, this.steps, this.water, this.sleepMin);
+  const DayStat(
+    this.date,
+    this.steps,
+    this.water,
+    this.sleepMin, {
+    this.weightKg,
+    this.restHr,
+    this.bpSys,
+    this.bpDia,
+  });
 }
 
 /// A real user action recorded in the vault (activity feed).
 class HopEntry {
   final DateTime ts;
-  final String type; // steps | water | sleep | goal | security
+
+  /// steps | water | sleep | body | heart | goal | security
+  final String type;
   final String detail;
 
   const HopEntry(this.ts, this.type, this.detail);
@@ -68,6 +95,10 @@ class HopEntry {
         return ToadIcon.drop;
       case 'sleep':
         return ToadIcon.moon;
+      case 'body':
+        return ToadIcon.scale;
+      case 'heart':
+        return ToadIcon.heart;
       case 'goal':
         return ToadIcon.target;
       case 'security':
