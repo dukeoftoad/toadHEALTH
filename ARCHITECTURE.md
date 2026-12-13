@@ -41,7 +41,8 @@ lib/
     vault_store_web.dart     localStorage store for the Pages demo
 
   data/                      the "backend"
-    models.dart              VaultSettings, DayStat, HopEntry
+    models.dart              VaultSettings (+height), DayStat (+body vitals),
+                             HopEntry
     repository.dart          HealthRepository: days, samples, entries,
                              settings - JSON document, schema-versioned
     vault_service.dart       VaultService: DEK lifecycle, credentials,
@@ -155,6 +156,15 @@ blobs).
   default (`settings.wearMirror`, persisted in the vault). On devices without
   Play Services the bridge reports unsupported. Snapshots are coalesced
   (>= 900 ms) so step bursts do not hammer the wrist.
+- **ADR-11: body metrics are honest manual logs.** Weight, resting heart
+  rate and blood pressure have no sensor path on the pond, so the app never
+  invents them: they are per-day records in the same encrypted document,
+  entered through sheets with clamped ranges, and impossible pairs
+  (diastolic >= systolic) are refused at the repository edge. Height (the
+  other half of the BMI estimate) lives in the settings because it is a
+  body fact, not a daily record. BMI and the HR/BP band labels are generic
+  wellness guides shown with a "not a diagnosis" disclaimer, never medical
+  advice.
 
 ## Extending
 

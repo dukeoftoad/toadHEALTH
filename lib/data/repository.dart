@@ -96,6 +96,28 @@ class HealthRepository {
 
   int daySleep(String key) => (_day(key)['sleepMin'] as num?)?.toInt() ?? 0;
 
+  // ---------- body vitals (v1.7, honest manual logs) ----------
+
+  double? dayWeight(String key) {
+    final v = _day(key)['weightKg'];
+    return v is num ? v.toDouble() : null;
+  }
+
+  int? dayRestHr(String key) {
+    final v = _day(key)['restHr'];
+    return v is num ? v.toInt() : null;
+  }
+
+  int? dayBpSys(String key) {
+    final v = _day(key)['bpSys'];
+    return v is num ? v.toInt() : null;
+  }
+
+  int? dayBpDia(String key) {
+    final v = _day(key)['bpDia'];
+    return v is num ? v.toInt() : null;
+  }
+
   void addSteps(int delta) {
     addStepsAt(delta, at: DateTime.now());
   }
@@ -119,16 +141,54 @@ class HealthRepository {
     d['updatedAt'] = DateTime.now().millisecondsSinceEpoch;
   }
 
+  /// Body vitals are honest manual logs: the app has no sensor path for
+  /// them, so nothing is ever invented. Clamps keep typos from poisoning
+  /// the history; the log sheets offer the same sane ranges.
+  void setWeight(double kg) {
+    final d = today();
+    d['weightKg'] = kg.clamp(25.0, 300.0).toDouble();
+    d['updatedAt'] = DateTime.now().millisecondsSinceEpoch;
+  }
+
+  void setRestHr(int bpm) {
+    final d = today();
+    d['restHr'] = bpm.clamp(25, 220).toInt();
+    d['updatedAt'] = DateTime.now().millisecondsSinceEpoch;
+  }
+
+  /// Refuses physiologically impossible pairs (diastolic >= systolic)
+  /// instead of storing a meaningless record. Clamps run after the check,
+  /// so a stored pair always stays ordered.
+  void setBp(int sys, int dia) {
+    if (dia >= sys) return;
+    final d = today();
+    d['bpSys'] = sys.clamp(60, 260).toInt();
+    d['bpDia'] = dia.clamp(30, 180).toInt();
+    d['updatedAt'] = DateTime.now().millisecondsSinceEpoch;
+  }
+
   void upsertDay(
     String key, {
     int steps = 0,
     int water = 0,
     int sleepMin = 0,
+    double? weightKg,
+    int? restHr,
+    int? bpSys,
+    int? bpDia,
   }) {
     final d = _day(key, create: true);
     d['steps'] = steps;
     d['water'] = water;
     d['sleepMin'] = sleepMin;
+    // Body vitals only land when provided - an upsert never erases an
+    // honestly logged value by accident.
+    if (weightKg != null) d['weightKg'] = weightKg;
+    if (restHr != null) d['restHr'] = restHr;
+    if (bpSys != null && bpDia != null && bpDia < bpSys) {
+      d['bpSys'] = bpSys;
+      d['bpDia'] = bpDia;
+    }
     d['updatedAt'] = DateTime.now().millisecondsSinceEpoch;
   }
 
@@ -186,7 +246,16 @@ class HealthRepository {
     for (var i = n - 1; i >= 0; i--) {
       final d = DateTime(now.year, now.month, now.day - i);
       final key = dayKey(d);
-      out.add(DayStat(key, daySteps(key), dayWater(key), daySleep(key)));
+      out.add(DayStat(
+        key,
+        daySteps(key),
+        dayWater(key),
+        daySleep(key),
+        weightKg: dayWeight(key),
+        restHr: dayRestHr(key),
+        bpSys: dayBpSys(key),
+        bpDia: dayBpDia(key),
+      ));
     }
     return out;
   }

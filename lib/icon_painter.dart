@@ -27,6 +27,8 @@ enum ToadIcon {
   sparkle,
   target,
   lock,
+  scale,
+  gauge,
 }
 
 /// Paints a [ToadIcon] with wobbly ink strokes in a 24x24 design space.
@@ -108,6 +110,12 @@ class SketchIconPainter extends CustomPainter {
         break;
       case ToadIcon.lock:
         _lock(canvas);
+        break;
+      case ToadIcon.scale:
+        _scale(canvas);
+        break;
+      case ToadIcon.gauge:
+        _gauge(canvas);
         break;
     }
     canvas.restore();
@@ -491,6 +499,76 @@ class SketchIconPainter extends CustomPainter {
     _stroke(canvas,
         sketchLine(const Offset(12, 14.5), const Offset(12, 17), seed: seed + 3, amp: 0.2),
         width: 0.85);
+  }
+
+  // A bathroom scale seen from above: wobbly body, display window.
+  void _scale(Canvas canvas) {
+    final body = sketchRoundRect(
+      const Rect.fromLTWH(3.5, 4.5, 17, 15),
+      radius: 3.4,
+      seed: seed,
+      amp: 0.45,
+    );
+    _fillIf(canvas, body, opacity: 0.14);
+    _stroke(canvas, body);
+
+    final window = sketchRoundRect(
+      const Rect.fromLTWH(7, 7.2, 10, 4.4),
+      radius: 1.8,
+      seed: seed + 1.6,
+      amp: 0.3,
+    );
+    _stroke(canvas, window, width: 0.9);
+
+    // The needle peeking out of the dial behind the window.
+    _stroke(
+      canvas,
+      sketchLine(const Offset(9.4, 9.4), const Offset(13.6, 8.4),
+          seed: seed + 2.4, amp: 0.2),
+      width: 0.9,
+    );
+
+    // Little calibration ticks below the window.
+    for (var i = 0; i < 3; i++) {
+      final x = 9.2 + i * 3.0;
+      _stroke(
+        canvas,
+        sketchLine(Offset(x, 14.6), Offset(x, 16.2), seed: seed + 3.2 + i, amp: 0.15),
+        width: 0.8,
+      );
+    }
+  }
+
+  // A pressure gauge: semicircular dial, ticks, needle and pivot.
+  void _gauge(Canvas canvas) {
+    _stroke(
+      canvas,
+      sketchArc(const Offset(12, 15), 8, math.pi, math.pi, seed: seed, amp: 0.45),
+      width: 1.1,
+    );
+    for (var i = 0; i < 5; i++) {
+      final a = math.pi + math.pi * (i + 1) / 6;
+      final o1 = Offset(12 + math.cos(a) * 6.4, 15 + math.sin(a) * 6.4);
+      final o2 = Offset(12 + math.cos(a) * 7.8, 15 + math.sin(a) * 7.8);
+      _stroke(
+        canvas,
+        sketchLine(o1, o2, seed: seed + 1.4 + i, amp: 0.15),
+        width: 0.8,
+      );
+    }
+    _stroke(
+      canvas,
+      sketchLine(const Offset(12, 15), const Offset(15.8, 9.8),
+          seed: seed + 2.8, amp: 0.25),
+      width: 1.0,
+    );
+    canvas.drawCircle(const Offset(12, 15), 1.5, fillPaint(color));
+    _stroke(
+      canvas,
+      sketchLine(const Offset(7.4, 16.8), const Offset(16.6, 16.8),
+          seed: seed + 4.2, amp: 0.3),
+      width: 0.9,
+    );
   }
 
   @override

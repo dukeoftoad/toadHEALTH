@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'activity_screen.dart';
 import 'app.dart';
+import 'body_screen.dart';
 import 'charts.dart';
 import 'data.dart';
 import 'icon_painter.dart';
@@ -405,6 +406,26 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   accent: ToadColors.sun,
                   seed: 4.8,
                   onTap: () => _open(const ActivityScreen()),
+                ),
+                StatTile(
+                  icon: ToadIcon.scale,
+                  label: 'weight',
+                  value: HealthData.todayWeightKg != null
+                      ? '${fmtKg(HealthData.todayWeightKg!)} kg'
+                      : 'not logged',
+                  accent: ToadColors.sun,
+                  seed: 5.3,
+                  onTap: () => _open(const BodyScreen()),
+                ),
+                StatTile(
+                  icon: ToadIcon.heart,
+                  label: 'resting heart',
+                  value: HealthData.todayRestHr != null
+                      ? '${HealthData.todayRestHr} bpm'
+                      : 'not logged',
+                  accent: ToadColors.coral,
+                  seed: 6.1,
+                  onTap: () => _open(const BodyScreen()),
                 ),
               ],
             );

@@ -22,9 +22,9 @@ backend - see [ARCHITECTURE.md](ARCHITECTURE.md):
 
 - **Real data** - steps come from the hardware step counter (AOSP
   `TYPE_STEP_COUNTER`, via our own ~150-line Kotlin channel - not Google Fit,
-  not Health Connect, no Play Services). Water, sleep and goals are honest
-  manual logs. Weekly charts, streaks, averages and the hourly rhythm are all
-  computed from stored records.
+  not Health Connect, no Play Services). Water, sleep, body vitals and goals
+  are honest manual logs. Weekly charts, streaks, averages and the hourly
+  rhythm are all computed from stored records.
 - **Strong encryption** - every record lives in a single AES-256-GCM envelope.
   The master key is sealed by the **Android hardware Keystore** (non-exportable).
   Optional app password: PBKDF2-HMAC-SHA256, 250k iterations, per-credential salt.
@@ -58,6 +58,26 @@ not reset a day's count or double-count steps. After a reboot, clock/time-zone
 change, or an ambiguous date-boundary gap, it establishes a fresh baseline
 rather than inventing historical daily/hourly steps. The first sensor reading
 is a baseline, so activity before the first reading cannot be recovered.
+
+## Body metrics (v1.7)
+
+The pond now weighs in. Weight, resting heart rate and blood pressure are
+honest manual logs - no sensor on the pond can see them, so the app never
+invents a single number.
+
+- **Weight** - one decimal a day, clamped 25-300 kg, with a weekly change
+  read-out and a seven-day sketch line once two days exist.
+- **BMI** - computed from your height (editable on the Body screen) and
+  shown as a gentle band. A screening number, never a diagnosis.
+- **Resting heart rate** - daily bpm with a 7-day average and gentle band
+  wording. The live Pond Watch heartbeat stays session-only, as always.
+- **Blood pressure** - systolic/diastolic pairs, refused when diastolic is
+  not below systolic, with the same gentle band wording.
+
+The Body screen hangs off two new Home vitals tiles. Everything lands in
+the same AES-256-GCM day records as steps, water and sleep, rides the same
+encrypted backups, and feeds the activity feed. Range clamps at the
+repository edge keep a typo from ever poisoning the history.
 
 ## The toad is the body of the app
 
@@ -114,7 +134,8 @@ Splash (toad hops in) -> Lock screen (if app password is set) -> Home pond ->
 Motion / Water / Sleep / You (security, backups, data). Tap the Pond Watch
 strip on Home to drift into the watch screen: scan the pond, pick your
 buddy, and watch the toad jog to your heartbeats (a clearly-labelled demo
-buddy is one tap away on emulators and web).
+buddy is one tap away on emulators and web). The weight and heart vitals
+tiles on Home drift into the Body screen the same way.
 
 ## Watch link (v1.2)
 
