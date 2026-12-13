@@ -29,6 +29,14 @@ class AppController extends ChangeNotifier {
   final ValueNotifier<int> stepsN = ValueNotifier<int>(0);
   final ValueNotifier<int> waterN = ValueNotifier<int>(0);
 
+  // Body vitals (v1.7): weight, resting heart rate, blood pressure.
+  // Honest manual logs - the app has no sensor path for them, so the
+  // notifiers read zero until the user logs a value today.
+  final ValueNotifier<double> weightN = ValueNotifier<double>(0);
+  final ValueNotifier<int> restHrN = ValueNotifier<int>(0);
+  final ValueNotifier<int> bpSysN = ValueNotifier<int>(0);
+  final ValueNotifier<int> bpDiaN = ValueNotifier<int>(0);
+
   List<double> weekSteps = List<double>.filled(7, 0);
   List<double> weekSleep = List<double>.filled(7, 0);
   List<int> weekSleepMinutes = List<int>.filled(7, 0);
@@ -39,6 +47,18 @@ class AppController extends ChangeNotifier {
   int avgSteps30 = 0;
   int todaySleepMin = 0;
   List<HopEntry> recentHops = const <HopEntry>[];
+
+  // Body vitals: null until the user honestly logs them that day.
+  double? todayWeightKg;
+  int? todayRestHr;
+  int? todayBpSys;
+  int? todayBpDia;
+  List<double?> weekWeight = List<double?>.filled(7, null);
+  List<int?> weekRestHr = List<int?>.filled(7, null);
+  List<int?> weekBpSys = List<int?>.filled(7, null);
+  List<int?> weekBpDia = List<int?>.filled(7, null);
+  int avgRestHr7 = 0;
+  double weightChange7 = 0.0;
 
   StreamSubscription<StepCounterReading>? _sensorSub;
   StepCounterCheckpoint? _sensorCheckpoint;
@@ -52,7 +72,12 @@ class AppController extends ChangeNotifier {
   VaultSettings get settings => repo.settings;
 
   bool get hasData =>
-      stepsN.value > 0 || waterN.value > 0 || todaySleepMin > 0;
+      stepsN.value > 0 ||
+      waterN.value > 0 ||
+      todaySleepMin > 0 ||
+      todayWeightKg != null ||
+      todayRestHr != null ||
+      todayBpSys != null;
 
   Future<void> load() async {
     await repo.load();
@@ -79,6 +104,35 @@ class AppController extends ChangeNotifier {
     final month = repo.lastDays(30);
     totalSteps30 = month.fold<int>(0, (a, d) => a + d.steps);
     avgSteps30 = (totalSteps30 / 30).round();
+
+    // Body vitals (v1.7): today's honest manual logs (the week's last
+    // day) plus the aggregates the Body screen charts read.
+    todayWeightKg = week.last.weightKg;
+    todayRestHr = week.last.restHr;
+    todayBpSys = week.last.bpSys;
+    todayBpDia = week.last.bpDia;
+    weightN.value = todayWeightKg ?? 0;
+    restHrN.value = todayRestHr ?? 0;
+    bpSysN.value = todayBpSys ?? 0;
+    bpDiaN.value = todayBpDia ?? 0;
+    weekWeight = [for (final d in week) d.weightKg];
+    weekRestHr = [for (final d in week) d.restHr];
+    weekBpSys = [for (final d in week) d.bpSys];
+    weekBpDia = [for (final d in week) d.bpDia];
+    final hrLogged = [
+      for (final hr in weekRestHr)
+        if (hr != null) hr,
+    ];
+    avgRestHr7 = hrLogged.isEmpty
+        ? 0
+        : (hrLogged.fold<int>(0, (a, b) => a + b) / hrLogged.length).round();
+    final weightLogged = [
+      for (final w in weekWeight)
+        if (w != null) w,
+    ];
+    weightChange7 = weightLogged.length >= 2
+        ? weightLogged.last - weightLogged.first
+        : 0.0;
 
     // Hourly rhythm from today's real step samples, normalised to the
     // busiest hour so the sketch chart shows the shape of the day.
@@ -221,6 +275,45 @@ class AppController extends ChangeNotifier {
     refresh();
   }
 
+  // ---------- body vitals (v1.7, honest manual logs) ----------
+
+  /// Weight in kilograms, one honest decimal a day. Ranges mirror the
+  /// repository clamps so a typo can never enter the vault history.
+  Future<void> setWeight(double kg) async {
+    if (kg < 25 || kg > 300) return;
+    repo.setWeight(kg);
+    repo.addEntry('body', '${kg.toStringAsFixed(1)} kg');
+    _touch();
+    refresh();
+  }
+
+  /// Height in centimetres - the second half of the BMI estimate.
+  Future<void> setHeight(int cm) async {
+    final s = settings..heightCm = cm.clamp(100, 250).toInt();
+    repo.settings = s;
+    repo.addEntry('body', 'height ${s.heightCm} cm');
+    _touch();
+    refresh();
+  }
+
+  /// Resting heart rate in bpm.
+  Future<void> setRestHr(int bpm) async {
+    if (bpm < 25 || bpm > 220) return;
+    repo.setRestHr(bpm);
+    repo.addEntry('heart', 'resting $bpm bpm');
+    _touch();
+    refresh();
+  }
+
+  /// Blood pressure in mmHg; impossible pairs are refused, never stored.
+  Future<void> setBp(int sys, int dia) async {
+    if (sys < 60 || sys > 260 || dia < 30 || dia > 180 || dia >= sys) return;
+    repo.setBp(sys, dia);
+    repo.addEntry('heart', 'blood pressure $sys/$dia');
+    _touch();
+    refresh();
+  }
+
   Future<void> updateGoals({
     int? stepsGoal,
     int? waterGoal,
@@ -260,6 +353,10 @@ class AppController extends ChangeNotifier {
         steps: 2600 + rnd.nextInt(5600),
         water: 3 + rnd.nextInt(6),
         sleepMin: 360 + rnd.nextInt(160),
+        weightKg: 68.0 + rnd.nextInt(80) / 10.0,
+        restHr: 54 + rnd.nextInt(18),
+        bpSys: 112 + rnd.nextInt(16),
+        bpDia: 70 + rnd.nextInt(12),
       );
     }
     repo.upsertDay(
@@ -267,6 +364,10 @@ class AppController extends ChangeNotifier {
       steps: 4382,
       water: 5,
       sleepMin: 440,
+      weightKg: 71.8,
+      restHr: 62,
+      bpSys: 118,
+      bpDia: 76,
     );
     for (var h = 6; h <= 20; h += 2) {
       repo.addSample(
@@ -423,6 +524,10 @@ class AppController extends ChangeNotifier {
     wearos.dispose();
     stepsN.dispose();
     waterN.dispose();
+    weightN.dispose();
+    restHrN.dispose();
+    bpSysN.dispose();
+    bpDiaN.dispose();
     super.dispose();
   }
 }
